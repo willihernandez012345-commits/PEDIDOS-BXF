@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sistema de Pedidos — Programación y Calendario</title>
+
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- FullCalendar (global bundle) -->
+  <link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+
+  <style>
+    /* Ajustes para layout del calendario + columna de totales semanales */
+    .calendar-with-weektotals {
+      display: grid;
+      grid-template-columns: 1fr 120px;
+      gap: 12px;
+      align-items: start;
+    }
+    .weekly-totals {
+      background: rgba(255,255,255,0.95);
+      border-radius: 8px;
+      padding: 8px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.06);
+      height: auto;
+    }
+    .weekly-totals .week-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 6px;
+      border-bottom: 1px solid #efefef;
+      font-size: 13px;
+    }
+    .fc .day-total-badge {
+      display: block;
+      margin-top: 4px;
+      font-size: 11px;
+      color: #1f2937;
+      background: #f0f9ff;
+      padding: 2px 6px;
+      border-radius: 999px;
+      width: max-content;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+  <div class="min-h-screen flex">
+
+    <!-- SIDEBAR -->
+    <aside class="w-64 bg-white border-r shadow-sm">
+      <div class="p-4 border-b">
+        <img src="logo-boxflex.png" alt="Logo" class="h-16 mx-auto mb-2"/>
+        <h1 class="text-center font-bold">Boxflex - Pedidos</h1>
+      </div>
+      <nav class="p-4">
+        <button id="btnProgramacion" class="w-full text-left px-3 py-2 rounded hover:bg-gray-50 bg-gray-50 font-medium">Programación</button>
+        <button id="btnCalendario" class="w-full text-left px-3 py-2 rounded hover:bg-gray-50 mt-2">Calendario</button>
+        <hr class="my-4" />
+        <button id="btnVerHistorial" class="w-full text-left px-3 py-2 rounded hover:bg-gray-50">Ver Historial (protegido)</button>
+        <p class="mt-4 text-xs text-gray-500">Contraseña historial: <span class="font-mono">B0xfl3x2025</span></p>
+      </nav>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="flex-1 p-6">
+      <!-- PROGRAMACIÓN VIEW -->
+      <section id="viewProgramacion" class="space-y-6">
+
+        <!-- Alta de clientes / pedido -->
+        <div class="bg-white p-4 rounded-lg shadow">
+          <h2 class="font-semibold mb-3">Nuevo Pedido</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="text-sm font-medium">Cliente</label>
+              <select id="clienteSelect" class="border rounded p-2 w-full"></select>
+              <div class="flex gap-2 mt-2">
+                <input id="nuevoCliente" type="text" placeholder="Agregar cliente" class="border rounded p-2 flex-1" />
+                <button id="btnAgregarCliente" class="bg-blue-600 text-white px-3 rounded">Agregar</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="text-sm font-medium">Número de pedido</label>
+              <input id="numero" type="text" class="border rounded p-2 w-full" />
+            </div>
+
+            <div>
+              <label class="text-sm font-medium">Cantidad de pares</label>
+              <input id="pares" type="number" min="1" value="1" class="border rounded p-2 w-full" />
+            </div>
+
+            <div>
+              <label class="text-sm font-medium">Fecha de entrega</label>
+              <input id="fechaEntrega" type="date" class="border rounded p-2 w-full" />
+            </div>
+          </div>
+
+          <div class="mt-4">
+            <button id="btnAgregarPedido" class="bg-green-600 text-white px-4 py-2 rounded shadow">Agregar Pedido a Producción</button>
+          </div>
+        </div>
+
+        <!-- Columnas Producción / Embarque -->
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="bg-white p-4 rounded-lg shadow">
+            <h3 class="font-semibold mb-3">Producción</h3>
+            <div id="produccionList" class="space-y-3 max-h-72 overflow-y-auto"></div>
+          </div>
+
+          <div class="bg-white p-4 rounded-lg shadow">
+            <h3 class="font-semibold mb-3">Embarque</h3>
+            <div id="embarqueList" class="space-y-3 max-h-72 overflow-y-auto"></div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- CALENDARIO VIEW (oculta inicialmente) -->
+      <section id="viewCalendario" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex gap-2 items-center">
+            <button id="btnViewMonth" class="px-3 py-1 rounded bg-gray-200">Vista Mensual</button>
+            <button id="btnViewWeek" class="px-3 py-1 rounded">Vista Semanal</button>
+          </div>
+
+          <div class="flex gap-3 items-center">
+            <div class="text-sm">
+              <strong>Leyenda:</strong>
+              <span class="inline-block w-3 h-3 bg-cyan-300 rounded ml-2"></span> Producción
+              <span class="inline-block w-3 h-3 bg-rose-300 rounded ml-2"></span> Embarque
+            </div>
+            <div id="weekTotalDisplay" class="text-sm font-medium hidden bg-white px-3 py-1 rounded shadow">Total semana: 0 pares</div>
+          </div>
+        </div>
+
+        <div class="calendar-with-weektotals">
+          <div id="calendarContainer" class="bg-white rounded-lg p-3 shadow">
+            <div id="calendar"></div>
+          </div>
+
+          <div id="weeklyTotals" class="weekly-totals">
+            <h4 class="font-semibold mb-2">Pares por semana</h4>
+            <div id="weeklyRows"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- HISTORIAL (modal) -->
+      <div id="historialModal" class="fixed inset-0 hidden items-center justify-center bg-black/40 z-50">
+        <div class="bg-white w-full max-w-2xl rounded-lg p-4 shadow-lg">
+          <div class="flex justify-between items-center mb-3">
+            <h3 class="font-semibold">Historial de Movimientos</h3>
+            <button id="closeHistorial" class="text-gray-600">✕</button>
+          </div>
+          <div class="max-h-96 overflow-y-auto">
+            <ul id="historialList" class="space-y-2"></ul>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+<script>
+/* ======= Estado + persistencia (localStorage) ======= */
+const LS_KEYS = { PEDIDOS:'bf_pedidos_v1', CLIENTES:'bf_clientes_v1', HIST:'bf_hist_v1' };
+let pedidos = JSON.parse(localStorage.getItem(LS_KEYS.PEDIDOS) || '[]');
+let clientes = JSON.parse(localStorage.getItem(LS_KEYS.CLIENTES) || '[]');
+let historial = JSON.parse(localStorage.getItem(LS_KEYS.HIST) || '[]');
+
+function saveAll() {
+  localStorage.setItem(LS_KEYS.PEDIDOS, JSON.stringify(pedidos));
+  localStorage.setItem(LS_KEYS.CLIENTES, JSON.stringify(clientes));
+  localStorage.setItem(LS_KEYS.HIST, JSON.stringify(historial));
+}
+
+/* ======= Helpers ======= */
+function uid() { return Date.now() + Math.floor(Math.random()*999); }
+function formatDateISO(d) {
+  const dt = new Date(d);
+  return dt.toISOString().split('T')[0];
+}
+
+/* ======= UI refs ======= */
+const btnProgramacion = document.getElementById('btnProgramacion');
+const btnCalendario = document.getElementById('btnCalendario');
+const viewProgramacion = document.getElementById('viewProgramacion');
+const viewCalendario = document.getElementById('viewCalendario');
+
+const clienteSelect = document.getElementById('clienteSelect');
+const nuevoClienteInput = document.getElementById('nuevoCliente');
+const btnAgregarCliente = document.getElementById('btnAgregarCliente');
+const btnAgregarPedido = document.getElementById('btnAgregarPedido');
+const numeroInput = document.getElementById('numero');
+const paresInput = document.getElementById('pares');
+const fechaEntregaInput = document.getElementById('fechaEntrega');
+
+const produccionList = document.getElementById('produccionList');
+const embarqueList = document.getElementById('embarqueList');
+
+const btnViewMonth = document.getElementById('btnViewMonth');
+const btnViewWeek = document.getElementById('btnViewWeek');
+
+const weekTotalDisplay = document.getElementById('weekTotalDisplay');
+const weeklyRows = document.getElementById('weeklyRows');
+
+/* ======= Inicializar selects y listas ======= */
+function renderClientesSelect() {
+  clienteSelect.innerHTML = '<option value="">--Selecciona cliente--</option>';
+  clientes.forEach(c => {
+    const opt = document.createElement('option'); opt.value = c; opt.textContent = c;
+    clienteSelect.appendChild(opt);
+  });
+}
+
+function renderAreas() {
+  // Producción
+  produccionList.innerHTML = '';
+  embarqueList.innerHTML = '';
+  pedidos.forEach(p => {
+    const card = document.createElement('div');
+    card.className = 'bg-white p-3 rounded shadow-sm flex flex-col gap-1';
+    card.innerHTML = `<div class="flex justify-between items-start">
+      <div>
+        <div class="font-medium">${p.cliente} <span class="text-xs text-gray-500">#${p.numero}</span></div>
+        <div class="text-sm text-gray-600">Pares: ${p.pares} • ${formatDateISO(p.fechaEntrega)}</div>
+      </div>
+      <div class="text-xs text-gray-500">ID:${p.id}</div>
+    </div>`;
+
+    const actions = document.createElement('div'); actions.className='flex gap-2 mt-2';
+    if (p.area === 'Producción') {
+      const btnToEmb = document.createElement('button');
+      btnToEmb.className='px-2 py-1 rounded bg-cyan-400 text-white text-sm';
+      btnToEmb.textContent = 'Pasar a Embarque';
+      btnToEmb.onclick = ()=> changeArea(p.id, 'Embarque');
+      actions.appendChild(btnToEmb);
+      // optionally show finalize? per flow finalizar only from embarque
+    } else if (p.area === 'Embarque') {
+      const btnFinalize = document.createElement('button');
+      btnFinalize.className='px-2 py-1 rounded bg-black text-white text-sm';
+      btnFinalize.textContent = 'Finalizar';
+      btnFinalize.onclick = ()=> finalizeOrder(p.id);
+      actions.appendChild(btnFinalize);
+    }
+    card.appendChild(actions);
+
+    if (p.area === 'Producción') produccionList.appendChild(card);
+    else embarqueList.appendChild(card);
+  });
+}
+
+/* ======= Eventos UI: sidebar toggles ======= */
+btnProgramacion.addEventListener('click', ()=> {
+  viewProgramacion.classList.remove('hidden');
+  viewCalendario.classList.add('hidden');
+});
+btnCalendario.addEventListener('click', ()=> {
+  viewProgramacion.classList.add('hidden');
+  viewCalendario.classList.remove('hidden');
+  calendar.render(); // ensure calendar visible
+  updateCalendarEvents();
+});
+
+/* ======= Gestión de clientes/pedidos ======= */
+btnAgregarCliente.addEventListener('click', ()=>{
+  const name = nuevoClienteInput.value.trim();
+  if(!name) return alert('Ingresa nombre de cliente');
+  if(!clientes.includes(name)) clientsAdd(name);
+  nuevoClienteInput.value = '';
+});
+
+function clientsAdd(name) {
+  clientes.push(name);
+  saveAll();
+  renderClientesSelect();
+}
+
+btnAgregarPedido.addEventListener('click', ()=>{
+  const cliente = clienteSelect.value;
+  const numero = numeroInput.value.trim();
+  const pares = Math.max(1, parseInt(paresInput.value || '0'));
+  const fecha = fechaEntregaInput.value;
+
+  if(!cliente || !numero || !fecha || !pares) return alert('Completa todos los campos');
+
+  const p = { id: uid(), cliente, numero, pares, fechaEntrega: formatDateISO(fecha), area:'Producción' };
+  pedidos.push(p);
+  historial.push({ pedidoId:p.id, area:'Creado (Producción)', fecha:new Date().toLocaleString() });
+  saveAll();
+  renderAreas();
+  updateCalendarEvents();
+
+  numeroInput.value = ''; paresInput.value = ''; fechaEntregaInput.value = '';
+});
+
+/* ======= Mover / Finalizar ======= */
+function changeArea(id, newArea) {
+  pedidos = pedidos.map(p => p.id===id ? {...p, area:newArea} : p);
+  historial.push({ pedidoId:id, area: newArea, fecha: new Date().toLocaleString() });
+  saveAll();
+  renderAreas();
+  updateCalendarEvents();
+}
+
+function finalizeOrder(id) {
+  const found = pedidos.find(p=>p.id===id);
+  if(found) {
+    historial.push({ pedidoId:id, area:'Finalizado', fecha:new Date().toLocaleString(), cliente:found.cliente, numero:found.numero, pares:found.pares, fechaEntrega:found.fechaEntrega });
+  } else {
+    historial.push({ pedidoId:id, area:'Finalizado', fecha:new Date().toLocaleString() });
+  }
+  pedidos = pedidos.filter(p => p.id!==id);
+  saveAll();
+  renderAreas();
+  updateCalendarEvents();
+}
+
+/* ======= Historial protegido ======= */
+const btnVerHistorial = document.getElementById('btnVerHistorial');
+const historialModal = document.getElementById('historialModal');
+const historialList = document.getElementById('historialList');
+const closeHistorial = document.getElementById('closeHistorial');
+
+btnVerHistorial.addEventListener('click', ()=> {
+  const pwd = prompt('Ingresa la contraseña para ver el historial:');
+  if(pwd !== 'B0xfl3x2025') return alert('Contraseña incorrecta');
+  // show modal
+  renderHistorial();
+  historialModal.classList.remove('hidden');
+  historialModal.style.display = 'flex';
+});
+closeHistorial.addEventListener('click', ()=> {
+  historialModal.classList.add('hidden');
+});
+
+/* ======= Render historial ======= */
+function renderHistorial() {
+  historialList.innerHTML = '';
+  // Mostrar con más info: orden cronológica (descendente)
+  const copy = [...historial].reverse();
+  copy.forEach(h => {
+    const li = document.createElement('li');
+    li.className = 'border-b pb-2';
+    const extra = h.cliente ? ` • ${h.cliente} #${h.numero} (${h.pares} pares)` : '';
+    li.innerHTML = `<div class="text-sm">Pedido <strong>${h.pedidoId}</strong> → <strong>${h.area}</strong> (${h.fecha})${extra}</div>`;
+    historialList.appendChild(li);
+  });
+}
+
+/* ======= FullCalendar setup ======= */
+const calendarEl = document.getElementById('calendar');
+const calendar = new FullCalendar.Calendar(calendarEl, {
+  initialView: 'dayGridMonth',
+  locale: 'es',
+  height: 600,
+  headerToolbar: {
+    left: 'prev,next today',
+    center: 'title',
+    right: ''
+  },
+  dayMaxEvents: true,
+  eventDisplay: 'block',
+  datesSet: (arg) => {
+    // Recalcular totales semanales al cambiar rango
+    updateWeeklyTotals(arg);
+    // update weekTotalDisplay for week view
+    updateWeekTotalPanel(arg);
+  },
+  dayCellDidMount: (info) => {
+    // añadir badge para total de pares del día (se actualizará por updateCalendarEvents)
+    const badge = document.createElement('div');
+    badge.className = 'day-total-badge';
+    badge.textContent = '';
+    badge.style.display = 'none';
+    info.el.appendChild(badge);
+  },
+  eventDidMount: (info) => {
+    // estilos por area (Producción = cyan, Embarque = rose)
+    const p = info.event.extendedProps;
+    if(p && p.area === 'Producción') info.el.style.backgroundColor = '#67e8f9';
+    if(p && p.area === 'Embarque') info.el.style.backgroundColor = '#fecaca';
+    info.el.style.borderRadius = '6px';
+    info.el.style.padding = '2px 4px';
+    info.el.style.fontSize = '12px';
+  }
+});
+calendar.render();
+
+/* ======= Calcular y actualizar eventos y totales ======= */
+function updateCalendarEvents() {
+  calendar.removeAllEvents();
+
+  // eventos por pedido
+  pedidos.forEach(p => {
+    calendar.addEvent({
+      id: String(p.id),
+      title: `${p.cliente} #${p.numero} (${p.pares} pares)`,
+      start: p.fechaEntrega,
+      allDay: true,
+      extendedProps: { area: p.area, pares: p.pares }
+    });
+  });
+
+  // calcular totales por día y poner en badge
+  const dayTotals = {};
+  pedidos.forEach(p => {
+    dayTotals[p.fechaEntrega] = (dayTotals[p.fechaEntrega]||0) + Number(p.pares);
+  });
+
+  // actualizar badges en día cells
+  // FullCalendar no expone una API directa para cada cell, pero podemos buscar elementos con data-date
+  document.querySelectorAll('.fc-daygrid-day').forEach(cell=>{
+    const date = cell.getAttribute('data-date');
+    const badge = cell.querySelector('.day-total-badge');
+    if(badge) {
+      if(dayTotals[date]) {
+        badge.textContent = `Total pares: ${dayTotals[date]}`;
+        badge.style.display = 'inline-block';
+      } else {
+        badge.textContent = '';
+        badge.style.display = 'none';
+      }
+    }
+  });
+
+  // actualizar totales semanales columna
+  updateWeeklyTotals({ view: calendar.view, start: calendar.view.activeStart, end: calendar.view.activeEnd });
+  updateWeekTotalPanel({ view: calendar.view, start: calendar.view.activeStart, end: calendar.view.activeEnd });
+}
+
+/* ======= Generar filas de totales por semana (vista mensual) ======= */
+function updateWeeklyTotals(arg) {
+  const viewType = calendar.view.type; // 'dayGridMonth' or 'timeGridWeek' etc
+  weeklyRows.innerHTML = '';
+
+  if(viewType === 'dayGridMonth') {
+    // obtener primer día mostrado y último:
+    const start = calendar.view.activeStart; // Date
+    const end = calendar.view.activeEnd; // Date (exclusive)
+    // iterar semanas (start...end) en saltos de 7 días, tomando su rango
+    const weeks = [];
+    let cur = new Date(start);
+    while (cur < end) {
+      const weekStart = new Date(cur);
+      const weekEnd = new Date(cur);
+      weekEnd.setDate(weekEnd.getDate() + 6); // inclusive
+      weeks.push({ start: new Date(weekStart), end: new Date(weekEnd) });
+      cur.setDate(cur.getDate() + 7);
+    }
+
+    // calcular pares por semana
+    weeks.forEach((w, i) => {
+      const sISO = formatDateISO(w.start);
+      const eISO = formatDateISO(w.end);
+      let sum = 0;
+      pedidos.forEach(p => {
+        const d = new Date(p.fechaEntrega);
+        if(d >= w.start && d <= w.end) sum += Number(p.pares);
+      });
+
+      const row = document.createElement('div');
+      row.className = 'week-row';
+      row.innerHTML = `<div>Semana ${i+1} (${formatDateISO(w.start)} → ${formatDateISO(w.end)})</div><div>${sum} pares</div>`;
+      weeklyRows.appendChild(row);
+    });
+  } else {
+    // ocultar weeklyRows si no es mensual? dejamos la lista vacía o mostrar semana actual
+    // Para week view, mostraremos un solo row con total de la semana en updateWeekTotalPanel
+    weeklyRows.innerHTML = '';
+  }
+}
+
+/* ======= Panel total semana (week view) ======= */
+function updateWeekTotalPanel(arg) {
+  const viewType = calendar.view.type;
+  if(viewType === 'timeGridWeek' || viewType === 'dayGridWeek') {
+    // calcular intervalo actual visible
+    const start = calendar.view.currentStart;
+    const end = calendar.view.currentEnd;
+    let sum = 0;
+    pedidos.forEach(p => {
+      const d = new Date(p.fechaEntrega);
+      if(d >= start && d < end) sum += Number(p.pares);
+    });
+    weekTotalDisplay.textContent = `Total semana: ${sum} pares`;
+    weekTotalDisplay.classList.remove('hidden');
+  } else {
+    weekTotalDisplay.classList.add('hidden');
+  }
+}
+
+/* ======= Botones vista calendario ======= */
+btnViewMonth.addEventListener('click', ()=> {
+  calendar.changeView('dayGridMonth');
+  btnViewMonth.classList.add('bg-gray-200');
+  btnViewWeek.classList.remove('bg-gray-200');
+  updateCalendarEvents();
+});
+btnViewWeek.addEventListener('click', ()=> {
+  calendar.changeView('timeGridWeek');
+  btnViewWeek.classList.add('bg-gray-200');
+  btnViewMonth.classList.remove('bg-gray-200');
+  updateCalendarEvents();
+});
+
+/* ======= Iniciar estado en UI ======= */
+renderClientesSelect();
+renderAreas();
+updateCalendarEvents();
+
+/* ======= On load: set default date input to today ======= */
+fechaEntregaInput.value = formatDateISO(new Date());
+
+/* ======= Expose quick debug helpers (opcional) ======= */
+window._bf = { pedidos, clientes, historial, saveAll };
+
+/* ======= Observers: cuando localStorage cambie en otras pestañas ======= */
+window.addEventListener('storage', () => {
+  pedidos = JSON.parse(localStorage.getItem(LS_KEYS.PEDIDOS) || '[]');
+  clientes = JSON.parse(localStorage.getItem(LS_KEYS.CLIENTES) || '[]');
+  historial = JSON.parse(localStorage.getItem(LS_KEYS.HIST) || '[]');
+  renderClientesSelect();
+  renderAreas();
+  updateCalendarEvents();
+});
+
+</script>
+</body>
+</html>
